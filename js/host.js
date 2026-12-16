@@ -294,6 +294,7 @@ window.addEventListener('keydown', (e) => {
   const map = { ArrowLeft: 'left', ArrowRight: 'right', q: 'aimL', a: 'aimL', d: 'aimR' };
   if (map[e.key]) app.game.input('kbd', { t: 'btn', b: map[e.key] });
   if (e.code === 'Space' && !e.repeat) { kbdHold = performance.now(); app.game.input('kbd', { t: 'grip', down: true }); }
+  if ((e.key === 'b' || e.key === 'B') && !e.repeat) { app.game.input('kbd', { t: 'grip', down: true }); app.game.input('kbd', { t: 'grip', down: false, power: 0.6, spin: 0, backward: true }); }
   if (e.key === 'Enter' && app.game.phase === 'end') app.game.input('kbd', { t: 'btn', b: 'again' });
 });
 window.addEventListener('keyup', (e) => {

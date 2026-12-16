@@ -79,6 +79,16 @@ export function sfx(name, amount = 1) {
       break;
     }
     case 'spare': [659, 784, 988].forEach((n, i) => bell(n, t + i * 0.1, 0.16)); break;
+    case 'oops': [523, 466, 415, 349].forEach((n, i) => tone(n, t + i * 0.18, 0.25, 'square', 0.06)); break;
+    case 'boing': {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.12); o.frequency.exponentialRampToValueAtTime(250, t + 0.35);
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 0.45);
+      tone(900 + Math.random() * 400, t + 0.05, 0.3, 'triangle', 0.08);
+      break;
+    }
     case 'gutter': tone(180, t, 0.5, 'sawtooth', 0.08); tone(140, t + 0.25, 0.6, 'sawtooth', 0.08); break;
     case 'win': {
       const m = [523, 523, 659, 784, 659, 784, 1047];

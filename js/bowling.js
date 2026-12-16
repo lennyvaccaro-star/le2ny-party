@@ -111,8 +111,8 @@ export class Bowling {
     lane.receiveShadow = true;
     s.add(lane);
     // Zone d'élan (plus large)
-    const approach = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 4.5), new THREE.MeshStandardMaterial({ color: '#c99b63', roughness: 0.4 }));
-    approach.position.set(0, -0.3, 3.75);
+    const approach = new THREE.Mesh(new THREE.BoxGeometry(10, 0.6, 8.5), new THREE.MeshStandardMaterial({ color: '#c99b63', roughness: 0.4 }));
+    approach.position.set(0, -0.3, 5.75);
     approach.receiveShadow = true;
     s.add(approach);
     // Ligne de faute
@@ -177,12 +177,12 @@ export class Bowling {
       }
     }
     const bigTree = makeTree(1.4, this.lights);
-    bigTree.position.set(-3.5, -0.62, 6.5);
+    bigTree.position.set(-4.8, -0.62, 8.8);
     s.add(bigTree);
     const giftColors = ['#e63946', '#2a9d8f', '#7b61ff', '#f4a261', '#1d7a46'];
     for (let i = 0; i < 8; i++) {
       const g = makeGift(0.3 + Math.random() * 0.25, giftColors[i % 5], i % 2 ? '#ffffff' : '#f4c430');
-      g.position.set(-3.5 + (Math.random() - 0.5) * 2.4, 0, 6.5 + (Math.random() - 0.5) * 2);
+      g.position.set(-4.8 + (Math.random() - 0.5) * 2.4, 0, 8.8 + (Math.random() - 0.5) * 2);
       g.position.y = -0.62;
       g.rotation.y = Math.random() * 3;
       s.add(g);
@@ -203,6 +203,7 @@ export class Bowling {
     }
 
     this.snow = createSnow(s, 30, 1800, new THREE.Vector3(0, 0, -6));
+    this.buildCrowd();
 
     // Flèche de visée
     const arrowShape = new THREE.Shape();
@@ -376,6 +377,8 @@ export class Bowling {
     }
     box(1.5, 0.05, 0.8, 0, -0.62, LANE_END_Z - 0.7); // fond de fosse
     box(1.5, 1, 0.1, 0, 0, LANE_END_Z - 1.35); // rideau du fond
+    box(5, 0.3, 4.25, 0, -0.3, 5.75); // zone d'élan (pour les lancers en arrière)
+    box(5, 1, 0.1, 0, 0.5, 10.1); // mur derrière la foule
 
     this.ball = new CANNON.Body({ mass: 6.5, material: ballM, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.02, angularDamping: 0.02 });
     this.ball.allowSleep = false;
@@ -486,6 +489,7 @@ export class Bowling {
     this.aim = { x: 0, angle: 0, spin: 0 };
     this.resetAllPins();
     this.placeBallForAim();
+    this.resetCrowd();
     // Le joueur actif s'avance, les autres attendent sur le côté
     this.players.forEach((q) => {
       q.mesh.position.copy(q.bench);
@@ -544,22 +548,27 @@ export class Bowling {
       this.gripT = 0;
     }
     if (m.t === 'grip' && !m.down && this.phase === 'grip') {
-      this.throwBall(m.power ?? 0.5, m.spin ?? 0);
+      // Comme sur la Wii : lâcher la boule quand le bras est encore en arrière = elle part derrière !
+      const live = this.app.armOf(pid);
+      const backward = !!m.backward || (live != null && armTarget(live) > 1.25);
+      this.throwBall(m.power ?? 0.5, m.spin ?? 0, backward);
     }
   }
 
-  throwBall(power, spin) {
+  throwBall(power, spin, backward = false) {
     power = Math.max(0.12, Math.min(1, power));
     spin = Math.max(-1, Math.min(1, spin));
     this.phase = 'release';
     this.releaseT = 0;
     this.releaseFrom = 1.9;
-    this.pending = { power, spin };
+    this.pending = { power, spin, backward };
     this.syncControllers();
   }
 
   launch() {
-    const { power, spin } = this.pending;
+    const { power, spin, backward } = this.pending;
+    this.backward = backward;
+    if (backward) return this.launchBackward(power);
     const speed = 4.2 + power * 7.3; // m/s
     this.spin = spin;
     this.ball.type = CANNON.Body.DYNAMIC;
@@ -579,6 +588,142 @@ export class Bowling {
     sfx('throw');
     rollStart();
     this.syncControllers();
+  }
+
+  launchBackward(power) {
+    const speed = 3 + power * 4;
+    const hand = this.ballMesh.position;
+    this.ball.type = CANNON.Body.DYNAMIC;
+    this.ball.mass = 6.5; this.ball.updateMassProperties();
+    this.ball.position.set(hand.x, Math.max(BALL_R + 0.01, hand.y), Math.max(1.7, hand.z + 0.2));
+    this.ball.velocity.set((Math.random() - 0.5) * 0.6, 0, speed);
+    this.ball.angularVelocity.set(speed / BALL_R, 0, 0);
+    this.ball.wakeUp();
+    this.wasGutter = false;
+    this.phase = 'rolling';
+    this.el.help.style.display = 'none';
+    this.rollT = 0;
+    this.settleT = 0;
+    this.standingBefore = this.standingPins().filter(Boolean).length;
+    this.hitSound = true;
+    this.el.speed.textContent = '';
+    this.crowd.forEach((c) => { c.panic = 0.01; });
+    sfx('oops');
+    rollStart();
+    this.syncControllers();
+  }
+
+  // ---------- La foule aux têtes de mèmes (derrière le joueur) ----------
+  buildCrowd() {
+    this.crowd = [];
+    const loader = new THREE.TextureLoader();
+    const exts = ['jpg', 'png', 'jpeg', 'webp', 'gif', 'JPG', 'PNG', 'JPEG'];
+    const shirts = ['#e63946', '#2a9d8f', '#f4a261', '#7b61ff', '#1d7a46', '#2f6fde', '#ff7ab8', '#f4c430', '#222', '#fff'];
+    const N = 10;
+    for (let i = 0; i < N; i++) {
+      const g = new THREE.Group();
+      const shirt = new THREE.MeshStandardMaterial({ color: shirts[i], roughness: 0.6 });
+      const dark = new THREE.MeshStandardMaterial({ color: '#2b2f45' });
+      for (const sx of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), dark);
+        leg.position.set(sx * 0.09, 0.28, 0); g.add(leg);
+      }
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.28, 6, 12), shirt);
+      body.position.y = 0.8; g.add(body);
+      const arms = [];
+      for (const sx of [-1, 1]) {
+        const piv = new THREE.Group();
+        piv.position.set(sx * 0.24, 0.98, 0);
+        const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 4, 8), shirt);
+        a.position.y = -0.19; piv.add(a);
+        g.add(piv); arms.push(piv);
+      }
+      // Tête carrée : l'image du mème sur les 4 côtés
+      const side = new THREE.MeshStandardMaterial({ color: '#ffffff', map: this.memePlaceholder(i + 1) });
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), [side, side, side, side, side, side]);
+      head.position.y = 1.33;
+      g.add(head);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      // Charge memes/1.jpg (ou .png, .webp…) s'il existe
+      const tryLoad = (k) => {
+        if (k >= exts.length) return;
+        loader.load(`memes/${i + 1}.${exts[k]}`, (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          side.map = squareCrop(tex);
+          side.needsUpdate = true;
+        }, undefined, () => tryLoad(k + 1));
+      };
+      tryLoad(0);
+      const row = i < 5 ? 0 : 1;
+      const base = new THREE.Vector3(-2.4 + (i % 5) * 1.2 + (row ? 0.6 : 0), 0, 6.6 + row * 1.3);
+      g.position.copy(base);
+      g.rotation.y = Math.PI;
+      this.scene.add(g);
+      this.crowd.push({ g, base, arms, head, panic: 0, hit: false, phase: Math.random() * 6, spin: 0, vel: new THREE.Vector3() });
+    }
+  }
+
+  memePlaceholder(n) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const x = c.getContext('2d');
+    const hue = (n * 37) % 360;
+    x.fillStyle = `hsl(${hue},70%,55%)`; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = '#fff'; x.font = 'bold 120px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(String(n), 128, 115);
+    x.font = 'bold 28px sans-serif'; x.fillText('ton mème ici', 128, 205);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  resetCrowd() {
+    if (!this.crowd) return;
+    this.crowd.forEach((c) => {
+      c.panic = 0; c.hit = false; c.spin = 0; c.vel.set(0, 0, 0);
+      c.g.position.copy(c.base);
+      c.g.rotation.set(0, Math.PI, 0);
+    });
+  }
+
+  updateCrowd(dt) {
+    const ball = this.ball.position;
+    this.crowd.forEach((c, i) => {
+      c.phase += dt;
+      if (c.hit) {
+        // Touché : il s'envole en tournant puis retombe à plat
+        c.vel.y -= 9.8 * dt;
+        c.g.position.addScaledVector(c.vel, dt);
+        if (c.g.position.y < 0) { c.g.position.y = 0; c.vel.set(0, 0, 0); }
+        c.g.rotation.y += c.spin * dt;
+        c.spin *= 0.98;
+        c.g.rotation.x = THREE.MathUtils.lerp(c.g.rotation.x, -Math.PI / 2, Math.min(1, dt * 4));
+        return;
+      }
+      if (c.panic > 0) {
+        // Panique : ils sautent et courent en rond, bras en l'air
+        c.panic += dt;
+        const r = 0.45;
+        const a = c.panic * 6 + i;
+        c.g.position.set(c.base.x + Math.cos(a) * r, Math.abs(Math.sin(c.panic * 11 + i)) * 0.35, c.base.z + Math.sin(a) * r);
+        c.g.rotation.y = -a;
+        c.arms[0].rotation.z = -2.6 + Math.sin(c.panic * 20) * 0.4;
+        c.arms[1].rotation.z = 2.6 + Math.cos(c.panic * 20) * 0.4;
+        // La boule les percute
+        if (this.backward && ball.distanceTo(new THREE.Vector3(c.g.position.x, BALL_R, c.g.position.z)) < 0.42) {
+          c.hit = true;
+          const v = this.ball.velocity;
+          c.vel.set(v.x * 0.5 + (Math.random() - 0.5) * 1.5, 4 + Math.random() * 2, Math.max(1.5, v.z * 0.6));
+          c.spin = (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 6);
+          sfx('boing');
+        }
+      } else {
+        // Attente tranquille
+        c.g.position.y = Math.abs(Math.sin(c.phase * 2 + i)) * 0.04;
+        c.arms[0].rotation.z = -0.15; c.arms[1].rotation.z = 0.15;
+        c.g.rotation.y = Math.PI + Math.sin(c.phase * 0.7 + i) * 0.3;
+      }
+    });
   }
 
   afterRoll() {
@@ -607,7 +752,8 @@ export class Bowling {
         else done = true;
       } else done = true;
     }
-    if (gutter) { msg = 'Gouttière…'; cls = 'gutter'; sfx('gutter'); }
+    if (this.backward) { msg = 'Oups… mauvais sens ! 😱'; cls = 'gutter'; this.backward = false; }
+    else if (gutter) { msg = 'Gouttière…'; cls = 'gutter'; sfx('gutter'); }
     else if (cls === 'strike') { sfx('strike'); this.app.send(p.id, { t: 'vibrate', ms: [80, 60, 80, 60, 200] }); }
     else if (cls === 'spare') sfx('spare');
     this.banner(msg, cls, 2000);
@@ -703,6 +849,8 @@ export class Bowling {
         this.camPos.set(this.aim.x * 0.6, 1.95, 4.0);
         this.camLook.set(this.aim.x * 0.4, 0.0, -14);
       }
+    } else if (this.phase === 'release' && this.pending.backward) {
+      this.launch();
     } else if (this.phase === 'release') {
       if (this.releaseT === 0) this.releaseFrom = Math.max(arm.rotation.x, 0.6);
       this.releaseT += dt;
@@ -722,11 +870,11 @@ export class Bowling {
       this.rollT += dt;
       const b = this.ball;
       // Effet (crochet) qui s'accentue en fin de piste
-      if (b.position.z < -1 && b.position.z > HEAD_PIN_Z + 0.5 && Math.abs(b.position.x) < LANE_HALF) {
+      if (!this.backward && b.position.z < -1 && b.position.z > HEAD_PIN_Z + 0.5 && Math.abs(b.position.x) < LANE_HALF) {
         const prog = Math.min(1, Math.max(0, (-b.position.z - 5) / 11));
         b.velocity.x += this.spin * 2.4 * prog * prog * dt;
       }
-      if (Math.abs(b.position.x) > LANE_HALF + 0.02 && b.position.y < BALL_R && b.position.z > HEAD_PIN_Z + 0.3) {
+      if (!this.backward && Math.abs(b.position.x) > LANE_HALF + 0.02 && b.position.y < BALL_R && b.position.z > HEAD_PIN_Z + 0.3) {
         this.wasGutter = true;
         const side = Math.sign(b.position.x);
         b.velocity.x = (side * (LANE_HALF + GUTTER_W / 2) - b.position.x) * 4;
@@ -735,16 +883,22 @@ export class Bowling {
         const anyMoving = this.pinBodies.some((pb) => pb.world && pb.sleepState !== CANNON.Body.SLEEPING && pb.velocity.length() > 0.3);
         if (anyMoving) { this.hitSound = true; rollStop(); sfx('pins', Math.min(1, b.velocity.length() / 9)); }
       }
-      const ballDone = b.position.z < LANE_END_Z - 0.3 || b.position.y < -0.3 || this.rollT > 9 || (b.velocity.length() < 0.15 && this.rollT > 1);
+      const ballDone = (this.backward && this.rollT > 3.2) || b.position.z < LANE_END_Z - 0.3 || b.position.y < -0.3 || this.rollT > 9 || (b.velocity.length() < 0.15 && this.rollT > 1);
       if (ballDone) {
         this.settleT += dt;
         const moving = this.pinBodies.some((pb) => pb.world && pb.velocity.length() > 0.05);
         if ((this.settleT > 1.2 && !moving) || this.settleT > 3.5) this.afterRoll();
       }
-      // Caméra : suit la boule puis se pose devant les quilles
-      const bz = Math.max(b.position.z, HEAD_PIN_Z + 4.2);
-      this.camPos.set(b.position.x * 0.5, 0.85 + (bz < -10 ? 0.25 : 0), bz + 2.8);
-      this.camLook.set(b.position.x * 0.3, 0.15, Math.min(bz - 8, HEAD_PIN_Z));
+      if (this.backward) {
+        // La caméra se retourne vers la foule
+        this.camPos.set(0, 2.3, 0.6);
+        this.camLook.set(b.position.x * 0.4, 0.6, 7.2);
+      } else {
+        // Caméra : suit la boule puis se pose devant les quilles
+        const bz = Math.max(b.position.z, HEAD_PIN_Z + 4.2);
+        this.camPos.set(b.position.x * 0.5, 0.85 + (bz < -10 ? 0.25 : 0), bz + 2.8);
+        this.camLook.set(b.position.x * 0.3, 0.15, Math.min(bz - 8, HEAD_PIN_Z));
+      }
     }
     if (this.phase === 'rolling' || this.phase === 'result') {
       // On garde la caméra sur les quilles pendant le résultat
@@ -770,6 +924,7 @@ export class Bowling {
       }
     });
 
+    this.updateCrowd(dt);
     if (this.ball.type === CANNON.Body.DYNAMIC || this.phase === 'result') this.world.step(1 / 120, dt, 10);
     this.syncMeshes();
     if (this.ball.type === CANNON.Body.KINEMATIC) this.ballMesh.position.copy(this.ball.position);
@@ -792,6 +947,16 @@ export class Bowling {
     rollStop();
     this.app.hud.innerHTML = '';
   }
+}
+
+// Recadre une image en carré (centre) pour la tête
+function squareCrop(tex) {
+  const img = tex.image;
+  if (!img || !img.width) return tex;
+  const s = Math.min(img.width, img.height);
+  tex.repeat.set(s / img.width, s / img.height);
+  tex.offset.set((1 - s / img.width) / 2, (1 - s / img.height) / 2);
+  return tex;
 }
 
 // Bras qui tient la manette
