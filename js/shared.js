@@ -14,6 +14,10 @@ export const AVATAR = {
     { id: 'chignon', label: 'Chignon' },
     { id: 'chauve', label: 'Chauve' },
   ],
+  hands: [
+    { id: 'droite', label: 'Droitier' },
+    { id: 'gauche', label: 'Gaucher' },
+  ],
   hats: [
     { id: 'aucun', label: 'Aucun' },
     { id: 'pere-noel', label: 'Bonnet Père Noël' },
@@ -31,6 +35,7 @@ export function randomAvatar() {
     hairColor: p(AVATAR.hairColors),
     hair: p(AVATAR.hairs).id,
     hat: p(AVATAR.hats).id,
+    hand: 'droite',
   };
 }
 

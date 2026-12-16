@@ -27,6 +27,11 @@ const app = {
     const p = app.players.find((q) => q.id === id);
     if (p && p.conn && p.conn.open) try { p.conn.send(msg); } catch (e) { /* ignore */ }
   },
+  // Angle du bras envoyé par le téléphone (null si rien reçu récemment)
+  armOf(id) {
+    const p = app.players.find((q) => q.id === id);
+    return p && p.arm != null && performance.now() - p.armT < 700 ? p.arm : null;
+  },
   broadcast(msg) { app.players.forEach((p) => app.send(p.id, msg)); },
   restartGame() { startGame(); },
   backToLobby() { showLobby(); },
@@ -103,6 +108,7 @@ function onMessage(conn, m) {
   }
   const p = app.players.find((q) => q.id === conn.peerCid);
   if (!p) return;
+  if (m.t === 'arm') { p.arm = m.a; p.armT = performance.now(); return; }
   handleInput(p.id, m);
 }
 
@@ -312,11 +318,17 @@ function loop(now) {
     lobby.snow.update(dt);
     twinkle(lobby.lights, lobby.time);
     let i = 0;
-    for (const m of lobby.avatars.values()) {
+    for (const [id, m] of lobby.avatars) {
       m.rotation.y = Math.sin(lobby.time * 0.8 + i) * 0.35;
       m.position.y = 0.2 + Math.abs(Math.sin(lobby.time * 2.5 + i * 1.3)) * 0.06;
-      m.userData.arms.right.rotation.x = Math.sin(lobby.time * 2.5 + i) * 0.3;
-      m.userData.arms.left.rotation.x = -Math.sin(lobby.time * 2.5 + i) * 0.3;
+      const p = app.players.find((q) => q.id === id);
+      const handSide = p && p.avatar.hand === 'gauche' ? 'left' : 'right';
+      const otherSide = handSide === 'left' ? 'right' : 'left';
+      const live = app.armOf(id);
+      const ha = m.userData.arms[handSide];
+      if (live != null) ha.rotation.x = THREE.MathUtils.lerp(ha.rotation.x, Math.max(-2.9, Math.min(2.6, -live)), Math.min(1, dt * 15));
+      else ha.rotation.x = Math.sin(lobby.time * 2.5 + i) * 0.3;
+      m.userData.arms[otherSide].rotation.x = -Math.sin(lobby.time * 2.5 + i) * 0.3;
       i++;
     }
     renderer.render(lobby.scene, lobby.camera);

@@ -491,6 +491,7 @@ export class Bowling {
       q.mesh.position.copy(q.bench);
       q.mesh.rotation.set(0, q.benchRot, 0);
       q.mesh.userData.arms.right.rotation.x = 0;
+      q.mesh.userData.arms.left.rotation.x = 0;
     });
     this.renderBoard();
     this.setBallColor(p.color);
@@ -552,6 +553,7 @@ export class Bowling {
     spin = Math.max(-1, Math.min(1, spin));
     this.phase = 'release';
     this.releaseT = 0;
+    this.releaseFrom = 1.9;
     this.pending = { power, spin };
     this.syncControllers();
   }
@@ -664,7 +666,9 @@ export class Bowling {
     twinkle(this.lights, this.time);
     const p = this.current;
     const av = p.mesh;
-    const arm = av.userData.arms.right;
+    const arm = handArm(p);
+    const live = this.app.armOf(p.id); // angle du téléphone (null si pas de capteur)
+    const side = p.avatar.hand === 'gauche' ? -1 : 1;
     if (this.phase === 'intro') {
       this.introT += dt;
       if (this.introT > 1.8) { this.phase = 'aim'; this.syncControllers(); }
@@ -675,24 +679,23 @@ export class Bowling {
     }
 
     if (this.phase === 'aim' || this.phase === 'grip' || this.phase === 'intro') {
-      // Le joueur se place derrière la boule
-      av.position.lerp(new THREE.Vector3(this.aim.x + 0.25, 0, 1.25), Math.min(1, dt * 6));
+      // Le joueur se place pour que sa main (droite ou gauche) soit derrière la boule
+      av.position.lerp(new THREE.Vector3(this.aim.x + 0.25 * side, 0, 1.25), Math.min(1, dt * 6));
       av.rotation.y = Math.PI - this.aim.angle;
-      this.ball.position.set(this.aim.x, BALL_R + 0.02, 0.9);
-      if (this.phase === 'grip') {
-        this.gripT += dt;
+      if (live != null) {
+        // Le bras suit le téléphone, comme sur la Wii
+        arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x, armTarget(live), Math.min(1, dt * 18));
+      } else if (this.phase === 'grip') {
         arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x, 1.9, Math.min(1, dt * 5)); // bras en arrière
-        // La boule suit la main
-        const hand = new THREE.Vector3(0, -0.42, 0);
-        arm.localToWorld(hand);
-        this.ball.position.set(hand.x, hand.y, hand.z);
       } else {
         arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x, -0.35, Math.min(1, dt * 5));
-        const hand = new THREE.Vector3(0, -0.42, 0);
-        av.updateMatrixWorld(true);
-        arm.localToWorld(hand);
-        this.ball.position.set(hand.x, hand.y - 0.05, hand.z - 0.08);
       }
+      if (this.phase === 'grip') this.gripT += dt;
+      // La boule reste dans la main
+      av.updateMatrixWorld(true);
+      const hand = new THREE.Vector3(0, -0.42 - BALL_R * 0.6, 0.02);
+      arm.localToWorld(hand);
+      this.ball.position.set(hand.x, Math.max(BALL_R, hand.y), hand.z);
       this.aimArrow.visible = this.phase !== 'intro';
       this.aimArrow.position.set(this.aim.x, 0.012, -0.3);
       this.aimArrow.rotation.z = -this.aim.angle * 6;
@@ -701,8 +704,9 @@ export class Bowling {
         this.camLook.set(this.aim.x * 0.4, 0.0, -14);
       }
     } else if (this.phase === 'release') {
+      if (this.releaseT === 0) this.releaseFrom = Math.max(arm.rotation.x, 0.6);
       this.releaseT += dt;
-      arm.rotation.x = THREE.MathUtils.lerp(1.9, -1.0, Math.min(1, this.releaseT / 0.28));
+      arm.rotation.x = THREE.MathUtils.lerp(this.releaseFrom, -1.0, Math.min(1, this.releaseT / 0.28));
       av.position.z = THREE.MathUtils.lerp(av.position.z, 0.55, Math.min(1, dt * 8));
       av.updateMatrixWorld(true);
       const hand = new THREE.Vector3(0, -0.42, 0);
@@ -710,7 +714,8 @@ export class Bowling {
       this.ball.position.set(hand.x, Math.max(BALL_R, hand.y), hand.z);
       if (this.releaseT >= 0.2) this.launch();
     } else if (this.phase === 'rolling' || this.phase === 'result') {
-      arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x, -0.3, dt * 2);
+      const target = live != null ? armTarget(live) : -0.3;
+      arm.rotation.x = THREE.MathUtils.lerp(arm.rotation.x, target, Math.min(1, dt * (live != null ? 12 : 2)));
     }
 
     if (this.phase === 'rolling') {
@@ -749,13 +754,20 @@ export class Bowling {
       this.camPos.set(Math.sin(t) * 1.2, 1.4, 5.6);
       this.camLook.set(0, 1.75, 2.2);
       this.players.forEach((q, i) => {
-        q.mesh.userData.arms.right.rotation.x = -2.6 + Math.sin(this.time * 6 + i) * 0.4;
-        q.mesh.userData.arms.left.rotation.x = -2.6 + Math.cos(this.time * 6 + i) * 0.4;
+        const live = this.app.armOf(q.id) != null;
+        const other = q.avatar.hand === 'gauche' ? 'right' : 'left';
+        if (!live) handArm(q).rotation.x = -2.6 + Math.sin(this.time * 6 + i) * 0.4;
+        q.mesh.userData.arms[other].rotation.x = -2.6 + Math.cos(this.time * 6 + i) * 0.4;
       });
     }
-    // Spectateurs qui se balancent
+    // Spectateurs qui se balancent ; leur bras suit aussi leur téléphone
     this.players.forEach((q, i) => {
       if (q !== p && this.phase !== 'end') q.mesh.position.y = Math.abs(Math.sin(this.time * 3 + i)) * 0.03;
+      const a = this.app.armOf(q.id);
+      if (a != null && (q !== p || this.phase === 'end')) {
+        const qa = handArm(q);
+        qa.rotation.x = THREE.MathUtils.lerp(qa.rotation.x, armTarget(a), Math.min(1, dt * 15));
+      }
     });
 
     if (this.ball.type === CANNON.Body.DYNAMIC || this.phase === 'result') this.world.step(1 / 120, dt, 10);
@@ -780,6 +792,15 @@ export class Bowling {
     rollStop();
     this.app.hud.innerHTML = '';
   }
+}
+
+// Bras qui tient la manette
+export function handArm(p) {
+  return p.mesh.userData.arms[p.avatar && p.avatar.hand === 'gauche' ? 'left' : 'right'];
+}
+// Angle du téléphone -> rotation du bras (téléphone à plat = bras le long du corps)
+export function armTarget(a) {
+  return Math.max(-2.9, Math.min(2.6, -a));
 }
 
 // ---------- Score ----------

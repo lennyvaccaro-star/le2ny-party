@@ -45,8 +45,9 @@ function buildEditor() {
     $('#o-' + key).innerHTML = list.map((o) => `<button data-v="${o.id}">${o.label}</button>`).join('');
   };
   sw('skin', AVATAR.skins); sw('shirt', AVATAR.shirts); sw('hairColor', AVATAR.hairColors);
-  chips('hair', AVATAR.hairs); chips('hat', AVATAR.hats);
-  ['skin', 'shirt', 'hairColor', 'hair', 'hat'].forEach((key) => {
+  chips('hair', AVATAR.hairs); chips('hat', AVATAR.hats); chips('hand', AVATAR.hands);
+  if (!profile.avatar.hand) profile.avatar.hand = 'droite';
+  ['skin', 'shirt', 'hairColor', 'hair', 'hat', 'hand'].forEach((key) => {
     const box = $('#o-' + key);
     box.onclick = (e) => {
       const b = e.target.closest('button');
@@ -58,7 +59,7 @@ function buildEditor() {
   markSel(); drawPreview();
 }
 function markSel() {
-  ['skin', 'shirt', 'hairColor', 'hair', 'hat'].forEach((key) => {
+  ['skin', 'shirt', 'hairColor', 'hair', 'hat', 'hand'].forEach((key) => {
     $('#o-' + key).querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === profile.avatar[key]));
   });
 }
@@ -134,6 +135,40 @@ function onMotion(e) {
   motionOK = true;
   samples.push({ t: performance.now(), al: r.alpha || 0, be: r.beta || 0, ga: r.gamma || 0, ax: a.x || 0, ay: a.y || 0, az: a.z || 0 });
   while (samples.length && samples[0].t < performance.now() - 2500) samples.shift();
+  trackArm(e);
+}
+
+// ---------- Suivi du bras (le bras du perso suit l'inclinaison du téléphone) ----------
+// Téléphone tenu écran vers le haut, bout du téléphone vers l'avant = bras le long du corps.
+// Angle de tangage calculé avec la gravité, lissé avec le gyroscope pour être réactif.
+const IS_IOS = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+let armAngle = null, armT = 0, gyroCorr = 0, lastPitchG = null, lastArmSend = 0;
+function trackArm(e) {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.y == null) return;
+  const now = performance.now();
+  const dt = armT ? Math.min(0.1, (now - armT) / 1000) : 0;
+  armT = now;
+  // Tangage par rapport au téléphone posé à plat (iOS renvoie les axes inversés)
+  const pitchG = wrap(Math.atan2(g.y, g.z) - (IS_IOS ? Math.PI : 0));
+  const beta = ((e.rotationRate && e.rotationRate.beta) || 0) * Math.PI / 180;
+  // Le sens du gyroscope varie selon les téléphones : on l'apprend en le comparant à la gravité
+  if (lastPitchG != null && dt > 0) {
+    const dP = wrap(pitchG - lastPitchG) / dt;
+    if (Math.abs(beta) < 3 && Math.abs(dP) < 3) gyroCorr = gyroCorr * 0.995 + beta * dP;
+  }
+  lastPitchG = pitchG;
+  const sign = gyroCorr >= 0 ? 1 : -1;
+  if (armAngle == null) armAngle = pitchG;
+  else {
+    armAngle = wrap(armAngle + sign * beta * dt);
+    armAngle = wrap(armAngle + 0.06 * wrap(pitchG - armAngle));
+  }
+  if (joined && now - lastArmSend > 33) {
+    lastArmSend = now;
+    send({ t: 'arm', a: Math.round(armAngle * 100) / 100 });
+  }
 }
 let wakeLock = null;
 async function keepAwake() {
