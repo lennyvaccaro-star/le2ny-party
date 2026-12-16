@@ -94,3 +94,15 @@ footer button:hover { background: rgba(255,255,255,.28); }
 .bw-help:empty { display: none; }
 .bw-help b { color: var(--gold); }
 .bw-speed { position: absolute; right: 24px; bottom: 22px; color: #fff; font-size: 28px; font-weight: 900; text-shadow: 0 3px 8px rgba(0,0,0,.6); }
+
+/* ---------- HUD tennis ---------- */
+.tn-board { position: absolute; top: 14px; left: 14px; }
+.tn-board table { border-collapse: separate; border-spacing: 4px; background: rgba(255,255,255,.93); border-radius: 16px; padding: 6px 10px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.tn-board .hd th, .tn-board .hd td { font-size: 11px; color: #8a94ad; font-weight: 700; text-align: center; }
+.tn-board .hd th { text-align: left; }
+.tn-board th { text-align: left; font-size: 17px; color: var(--navy); padding-right: 12px; white-space: nowrap; }
+.tn-board th i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: -1px; }
+.tn-board td { min-width: 46px; text-align: center; font-weight: 900; font-size: 22px; border-radius: 10px; }
+.tn-board td.g { background: var(--c); color: #fff; }
+.tn-board td.p { background: #f2f4f9; color: var(--navy); }
+.tn-board .srv { font-size: 15px; }

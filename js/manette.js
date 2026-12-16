@@ -1,4 +1,4 @@
-import { PEER_PREFIX, AVATAR, randomAvatar } from './shared.js?v=5';
+import { PEER_PREFIX, AVATAR, randomAvatar } from './shared.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -258,7 +258,9 @@ function onData(m) {
   } else if (m.t === 'screen') {
     if (m.screen === 'lobby') show('s-lobby');
     else if (m.game === 'bowling') { show('s-bowl'); setBowl('wait', 'C\'est parti !'); }
+    else if (m.game === 'tennis') { show('s-tennis'); setTennis(false); }
   } else if (m.t === 'bowl') onBowl(m);
+  else if (m.t === 'tennis') onTennis(m);
   else if (m.t === 'vibrate') vibrate(m.ms);
 }
 
@@ -340,6 +342,57 @@ setInterval(() => {
   if (!armSamples) el.textContent = '⚠️ Aucun mouvement reçu : recharge la page et accepte l\'accès aux mouvements';
   else el.textContent = `Capteurs ✓ · bras ${Math.round(-(armAngle || 0) * 180 / Math.PI)}°`;
 }, 250);
+
+// ---------- Tennis ----------
+function setTennis(end) {
+  $('#tn-play').classList.toggle('on', !end);
+  $('#tn-end').classList.toggle('on', end);
+}
+function onTennis(m) {
+  if (!$('#s-tennis').classList.contains('on')) show('s-tennis');
+  $('#tn-team').textContent = 'Équipe ' + m.team;
+  $('#tn-team').style.background = m.color;
+  $('#tn-games').textContent = 'Jeux ' + m.games;
+  if (m.phase === 'end') {
+    setTennis(true);
+    $('#tn-end-icon').textContent = m.win ? '🏆' : '🎄';
+    $('#tn-end-msg').innerHTML = m.win ? 'Victoire ! 🎉' : `L'équipe ${esc(m.winner)} gagne…`;
+    return;
+  }
+  setTennis(false);
+  $('#tn-score').textContent = m.score;
+  $('#s-tennis').classList.toggle('myserve', !!m.serving);
+  $('#tn-msg').textContent = m.serving ? 'À toi de servir : fais un geste de raquette !' : 'Frappe quand la balle arrive !';
+  if (m.serving) vibrate([30, 40, 30]);
+}
+// Détection du coup de raquette : un geste rapide déclenche la frappe
+let lastTennisSwing = 0, swingPeak = 0, swingTimer = null;
+function tennisMotion(e) {
+  if (!$('#s-tennis').classList.contains('on')) return;
+  const r = e.rotationRate || {}, a = e.acceleration || {};
+  const rot = Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0);
+  const acc = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+  const now = performance.now();
+  if (swingTimer) { swingPeak = Math.max(swingPeak, rot / 1100 + acc / 50); return; }
+  if (now - lastTennisSwing < 500) return;
+  if (rot > 300 || acc > 14) {
+    lastTennisSwing = now;
+    swingPeak = rot / 1100 + acc / 50;
+    // On attend un tout petit peu pour mesurer la force du geste
+    swingTimer = setTimeout(() => {
+      swingTimer = null;
+      const power = Math.max(0.2, Math.min(1, swingPeak));
+      send({ t: 'swing', power });
+      vibrate(25);
+    }, 70);
+  }
+}
+window.addEventListener('devicemotion', tennisMotion);
+$('#tn-tap').addEventListener('click', () => { send({ t: 'swing', power: 0.6 }); vibrate(25); });
+setInterval(() => {
+  const el = document.getElementById('tn-arm');
+  if (el) el.textContent = armSamples ? 'Capteurs ✓' : '⚠️ Aucun mouvement reçu : utilise le bouton Frapper';
+}, 500);
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 

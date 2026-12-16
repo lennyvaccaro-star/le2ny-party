@@ -79,6 +79,17 @@ export function sfx(name, amount = 1) {
       break;
     }
     case 'spare': [659, 784, 988].forEach((n, i) => bell(n, t + i * 0.1, 0.16)); break;
+    case 'hit': {
+      const s = ctx.createBufferSource();
+      s.buffer = noiseBuffer(0.12);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 900 + amount * 600; f.Q.value = 1.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      s.connect(f).connect(g).connect(master); s.start(t);
+      tone(260 + amount * 120, t, 0.08, 'triangle', 0.15);
+      break;
+    }
     case 'oops': [523, 466, 415, 349].forEach((n, i) => tone(n, t + i * 0.18, 0.25, 'square', 0.06)); break;
     case 'boing': {
       const o = ctx.createOscillator(), g = ctx.createGain();

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { PEER_PREFIX, PLAYER_COLORS, makeRoomCode, randomAvatar } from './shared.js?v=5';
-import { buildAvatar, makeLabel } from './avatar.js?v=5';
-import { createRenderer, createSnow, makeTree, makeGift, twinkle } from './world.js?v=5';
-import { Bowling } from './bowling.js?v=5';
-import { unlockAudio, sfx, startMusic, toggleMusic } from './audio.js?v=5';
+import { PEER_PREFIX, PLAYER_COLORS, makeRoomCode, randomAvatar } from './shared.js?v=6';
+import { buildAvatar, makeLabel } from './avatar.js?v=6';
+import { createRenderer, createSnow, makeTree, makeGift, twinkle } from './world.js?v=6';
+import { Bowling } from './bowling.js?v=6';
+import { Tennis } from './tennis.js?v=6';
+import { unlockAudio, sfx, startMusic, toggleMusic } from './audio.js?v=6';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
@@ -12,16 +13,22 @@ const hud = $('#hud');
 
 const GAMES = [
   { id: 'bowling', name: 'Bowling', emoji: '🎳', ready: true },
-  { id: 'tennis', name: 'Tennis', emoji: '🎾', ready: false },
+  { id: 'tennis', name: 'Tennis', emoji: '🎾', ready: true },
   { id: 'golf', name: 'Golf', emoji: '⛳', ready: false },
   { id: 'karts', name: 'Course de karts', emoji: '🏎️', ready: false },
 ];
+
+const OPTIONS = {
+  bowling: { label: 'Bowling :', key: 'frames', values: [3, 5, 10], text: (v) => `${v} frames` },
+  tennis: { label: 'Tennis (double) :', key: 'tennisGames', values: [1, 3, 5], text: (v) => `${v} jeu${v > 1 ? 'x' : ''}` },
+};
 
 const app = {
   players: [], // {id, name, avatar, color, slot, conn, connected}
   game: null,
   selectedGame: 'bowling',
   frames: 5,
+  tennisGames: 3,
   hud,
   send(id, msg) {
     const p = app.players.find((q) => q.id === id);
@@ -220,7 +227,10 @@ function refreshLobby() {
     <button class="game ${g.id === app.selectedGame ? 'sel' : ''} ${g.ready ? '' : 'soon'}" data-game="${g.id}" ${g.ready ? '' : 'disabled'}>
       <span class="em">${g.emoji}</span><span>${g.name}</span>${g.ready ? '' : '<small>Bientôt</small>'}
     </button>`).join('');
-  $('#frames').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', +b.dataset.f === app.frames));
+  // Réglages du jeu choisi
+  const opt = OPTIONS[app.selectedGame];
+  $('#opt-label').textContent = opt ? opt.label : '';
+  $('#frames').innerHTML = opt ? opt.values.map((v) => `<button data-f="${v}" class="${app[opt.key] === v ? 'sel' : ''}">${opt.text(v)}</button>`).join('') : '';
   $('#start').disabled = app.players.length === 0;
   $('#start').textContent = app.players.length ? `C'est parti ! (${app.players.length} joueur${app.players.length > 1 ? 's' : ''})` : 'En attente de joueurs…';
   app.broadcast({ t: 'lobby', players: app.players.map((p) => ({ name: p.name, color: p.color, slot: p.slot })), game: app.selectedGame });
@@ -253,6 +263,7 @@ function startGame() {
   document.body.classList.add('ingame');
   app.broadcast({ t: 'screen', screen: 'game', game: app.selectedGame });
   if (app.selectedGame === 'bowling') app.game = new Bowling(app, app.players, app.frames);
+  if (app.selectedGame === 'tennis') app.game = new Tennis(app, app.players, app.tennisGames);
 }
 
 // ---------- Boutons du Mac ----------
@@ -266,7 +277,7 @@ $('#games').addEventListener('click', (e) => {
 $('#frames').addEventListener('click', (e) => {
   const b = e.target.closest('[data-f]');
   if (!b) return;
-  app.frames = +b.dataset.f;
+  app[OPTIONS[app.selectedGame].key] = +b.dataset.f;
   sfx('click');
   refreshLobby();
 });
@@ -293,6 +304,11 @@ window.addEventListener('keydown', (e) => {
   if (!app.game || !app.players.find((p) => p.id === 'kbd')) return;
   const map = { ArrowLeft: 'left', ArrowRight: 'right', q: 'aimL', a: 'aimL', d: 'aimR' };
   if (map[e.key]) app.game.input('kbd', { t: 'btn', b: map[e.key] });
+  if (app.game instanceof Tennis) {
+    if (e.code === 'Space' && !e.repeat) app.game.input('kbd', { t: 'swing', power: 0.6 + Math.random() * 0.3 });
+    if (e.key === 'Enter' && app.game.phase === 'end') app.game.input('kbd', { t: 'btn', b: 'again' });
+    return;
+  }
   if (e.code === 'Space' && !e.repeat) { kbdHold = performance.now(); app.game.input('kbd', { t: 'grip', down: true }); }
   if ((e.key === 'b' || e.key === 'B') && !e.repeat) { app.game.input('kbd', { t: 'grip', down: true }); app.game.input('kbd', { t: 'grip', down: false, power: 0.6, spin: 0, backward: true }); }
   if (e.key === 'Enter' && app.game.phase === 'end') app.game.input('kbd', { t: 'btn', b: 'again' });

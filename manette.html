@@ -65,9 +65,28 @@
     </div>
   </section>
 
+  <!-- Tennis -->
+  <section id="s-tennis" class="screen">
+    <div class="topbar"><span id="tn-games">Jeux 0 - 0</span><span id="tn-team" class="badge small">Équipe</span></div>
+    <div id="tn-play" class="wait on">
+      <div class="pin" id="tn-icon">🎾</div>
+      <p id="tn-msg">Prépare-toi…</p>
+      <p class="tn-score" id="tn-score">0 - 0</p>
+      <p class="tip">Tiens le téléphone comme une raquette et <b>balance-le</b> quand la balle arrive. Ton perso court tout seul !</p>
+      <p id="tn-arm" class="armdbg"></p>
+      <button id="tn-tap" class="tap">Frapper (si les mouvements ne marchent pas)</button>
+    </div>
+    <div id="tn-end" class="wait">
+      <div class="pin" id="tn-end-icon">🏆</div>
+      <p id="tn-end-msg"></p>
+      <button class="big" data-btn="again">Rejouer</button>
+      <button class="big alt" data-btn="menu">Menu</button>
+    </div>
+  </section>
+
   <div id="toast"></div>
   <div id="conn-overlay"><div><div class="spinner"></div><p id="conn-msg">Connexion…</p></div></div>
 
-  <script type="module" src="js/manette.js?v=5"></script>
+  <script type="module" src="js/manette.js?v=6"></script>
 </body>
 </html>
