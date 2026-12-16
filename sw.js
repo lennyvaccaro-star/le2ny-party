@@ -1,5 +1,5 @@
 // Cache léger pour que le jeu s'ouvre vite (le réseau reste nécessaire pour relier les téléphones)
-const CACHE = 'le2ny-party-v1';
+const CACHE = 'le2ny-party-v2';
 const FILES = ['./', 'index.html', 'manette.html', 'css/host.css', 'css/manette.css', 'js/host.js', 'js/manette.js', 'js/shared.js',
   'js/avatar.js', 'js/world.js', 'js/bowling.js', 'js/audio.js', 'lib/three.module.js', 'lib/cannon-es.js', 'lib/peerjs.min.js',
   'lib/qrcode.js', 'icons/icon-192.png', 'icons/icon-512.png', 'manifest.webmanifest'];

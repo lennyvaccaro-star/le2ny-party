@@ -141,6 +141,10 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && joined) keepAwake(); });
 
+// Réglage de la sensibilité : en dessous de "Min" = lancer tout doux, au-dessus de "Max" = force maximale
+const CAL = { rotMin: 150, rotMax: 1300, accMin: 6, accMax: 45 };
+let lastSwing = null;
+
 // Calcule la force et l'effet du geste entre l'appui et le lâcher
 function analyseSwing(t0, t1) {
   const win = samples.filter((s) => s.t >= Math.max(t0, t1 - 1500) && s.t <= t1 + 30);
@@ -148,14 +152,19 @@ function analyseSwing(t0, t1) {
     const held = (t1 - t0) / 1000;
     return { power: Math.min(0.9, 0.3 + held * 0.35), spin: 0, motion: false };
   }
+  // On ne garde que l'élan vers l'avant (les 0,6 dernière seconde avant le lâcher)
+  const fwd = win.filter((s) => s.t > t1 - 600);
   let peakRot = 0, peakAcc = 0;
-  for (const s of win) {
+  for (const s of (fwd.length >= 3 ? fwd : win)) {
     peakRot = Math.max(peakRot, Math.hypot(s.al, s.be, s.ga));
     peakAcc = Math.max(peakAcc, Math.hypot(s.ax, s.ay, s.az));
   }
-  const pRot = (peakRot - 120) / 650;
-  const pAcc = (peakAcc - 4) / 22;
-  const power = Math.max(0.12, Math.min(1, Math.max(pRot, pAcc)));
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const pRot = clamp01((peakRot - CAL.rotMin) / (CAL.rotMax - CAL.rotMin));
+  const pAcc = clamp01((peakAcc - CAL.accMin) / (CAL.accMax - CAL.accMin));
+  // Moyenne des deux mesures : un seul capteur qui sature ne bloque plus la force au maximum
+  const power = Math.max(0.12, Math.min(1, 0.5 * pRot + 0.5 * pAcc));
+  lastSwing = { peakRot: Math.round(peakRot), peakAcc: Math.round(peakAcc), power };
   // Effet : rotation du poignet autour de l'axe long du téléphone juste avant le lâcher
   const last = win.filter((s) => s.t > t1 - 250);
   const g = last.reduce((a, s) => a + s.ga, 0) / Math.max(1, last.length);
@@ -275,6 +284,7 @@ const release = () => {
   vibrate(r.power > 0.7 ? [30, 30, 60] : 40);
   send({ t: 'grip', down: false, power: r.power, spin: r.spin });
   if (!r.motion) toast('Astuce : balance le bras pendant que tu maintiens !');
+  else if (lastSwing) toast(`Force ${Math.round(lastSwing.power * 100)} % · ${lastSwing.peakRot}°/s · ${lastSwing.peakAcc} m/s²`);
 };
 grip.addEventListener('pointerup', release);
 grip.addEventListener('pointercancel', release);
