@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b1a33">
+  <title>Manette LE2NY Party</title>
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/manette.css">
+  <script src="lib/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- Code de salle (si on arrive sans QR code) -->
+  <section id="s-code" class="screen">
+    <h1>LE2NY <span>Party</span></h1>
+    <p>Entre le code affiché sur l'écran :</p>
+    <input id="code-in" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+    <button id="code-go" class="big">Valider</button>
+  </section>
+
+  <!-- Création du perso -->
+  <section id="s-profile" class="screen">
+    <h1>Ton <span>perso</span></h1>
+    <canvas id="preview" width="300" height="300"></canvas>
+    <label>Prénom<input id="name" maxlength="14" placeholder="Ton prénom"></label>
+    <div class="row"><b>Peau</b><div id="o-skin" class="sw"></div></div>
+    <div class="row"><b>Pull</b><div id="o-shirt" class="sw"></div></div>
+    <div class="row"><b>Cheveux</b><div id="o-hair" class="chips"></div></div>
+    <div class="row"><b>Couleur</b><div id="o-hairColor" class="sw"></div></div>
+    <div class="row"><b>Chapeau</b><div id="o-hat" class="chips"></div></div>
+    <button id="join" class="big">Rejoindre la partie</button>
+    <p class="hint">Le jeu va te demander l'accès aux mouvements du téléphone : accepte, c'est ce qui fait la manette !</p>
+  </section>
+
+  <!-- Salon -->
+  <section id="s-lobby" class="screen">
+    <div class="badge" id="me-badge">Joueur 1</div>
+    <h2 id="me-name"></h2>
+    <p class="big-msg">Tu es dans la partie 🎄<br><small>Regarde l'écran</small></p>
+    <div id="lobby-list" class="list"></div>
+    <button id="go" class="big">C'est parti !</button>
+    <button id="edit" class="link">Modifier mon perso</button>
+  </section>
+
+  <!-- Bowling -->
+  <section id="s-bowl" class="screen">
+    <div class="topbar"><span id="bw-info">Frame 1</span><span id="bw-badge" class="badge small"></span></div>
+    <div id="bw-wait" class="wait"><div class="pin">🎳</div><p id="bw-wait-msg">Au tour de …</p></div>
+    <div id="bw-play">
+      <div class="pads">
+        <div class="pad"><span>Position</span><div><button data-rep="left">◀</button><button data-rep="right">▶</button></div></div>
+        <div class="pad"><span>Viser</span><div><button data-rep="aimL">↺</button><button data-rep="aimR">↻</button></div></div>
+      </div>
+      <button id="grip" class="grip"><b>MAINTIENS</b><small>balance le bras<br>puis lâche !</small></button>
+      <p class="tip">Tiens le téléphone comme une boule, écran vers le haut.<br>Tourne le poignet au lâcher pour donner de l'effet.</p>
+    </div>
+    <div id="bw-end" class="wait">
+      <div class="pin">🏆</div>
+      <p id="bw-end-msg"></p>
+      <button class="big" data-btn="again">Rejouer</button>
+      <button class="big alt" data-btn="menu">Menu</button>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+  <div id="conn-overlay"><div><div class="spinner"></div><p id="conn-msg">Connexion…</p></div></div>
+
+  <script type="module" src="js/manette.js"></script>
+</body>
+</html>

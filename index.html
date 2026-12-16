@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LE2NY Party</title>
+  <meta name="theme-color" content="#0b1a33">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/host.css">
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js", "cannon-es": "./lib/cannon-es.js" } }
+  </script>
+  <script src="lib/peerjs.min.js"></script>
+  <script src="lib/qrcode.js"></script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="lobby">
+    <header>
+      <h1>LE2NY <span>Party</span></h1>
+      <p class="tag">❄ Les jeux de Noël où ton téléphone devient la manette ❄</p>
+    </header>
+
+    <aside class="join">
+      <h2>Rejoindre</h2>
+      <div id="qr" class="qr"></div>
+      <p class="step">Scanne avec l'appareil photo du téléphone<br>(même wifi conseillé)</p>
+      <p class="code">Code : <b id="room">····</b></p>
+      <p class="url" id="url"></p>
+      <p id="net-status">Connexion…</p>
+    </aside>
+
+    <section class="panel">
+      <h2>Joueurs</h2>
+      <div id="slots" class="slots"></div>
+      <h2>Jeu</h2>
+      <div id="games" class="games"></div>
+      <div class="opts">
+        <span>Bowling :</span>
+        <div id="frames" class="seg">
+          <button data-f="3">3 frames</button>
+          <button data-f="5">5 frames</button>
+          <button data-f="10">10 frames</button>
+        </div>
+      </div>
+      <button id="start" class="start">En attente de joueurs…</button>
+    </section>
+
+    <footer>
+      <button id="music">🔔 Musique</button>
+      <button id="fs">⛶ Plein écran</button>
+      <button id="kbd" title="Pour tester sans téléphone">⌨ Ajouter un joueur clavier</button>
+    </footer>
+  </div>
+
+  <div id="hud"></div>
+
+  <script type="module" src="js/host.js"></script>
+</body>
+</html>
