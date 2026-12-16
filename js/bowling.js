@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { buildAvatar, makeLabel } from './avatar.js';
-import { createSnow, makeTree, makeStringLights, twinkle, makeGift } from './world.js';
-import { sfx, rollStart, rollStop } from './audio.js';
+import { buildAvatar, makeLabel } from './avatar.js?v=5';
+import { createSnow, makeTree, makeStringLights, twinkle, makeGift } from './world.js?v=5';
+import { sfx, rollStart, rollStop } from './audio.js?v=5';
 
 // Dimensions (mètres)
 const LANE_HALF = 0.53;

@@ -1,4 +1,4 @@
-import { PEER_PREFIX, AVATAR, randomAvatar } from './shared.js';
+import { PEER_PREFIX, AVATAR, randomAvatar } from './shared.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -141,7 +141,8 @@ function onMotion(e) {
 // ---------- Suivi du bras (le bras du perso suit l'inclinaison du téléphone) ----------
 // Téléphone tenu écran vers le haut, bout du téléphone vers l'avant = bras le long du corps.
 // Angle de tangage calculé avec la gravité, lissé avec le gyroscope pour être réactif.
-const IS_IOS = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+// Le sens des axes de la gravité dépend du téléphone (iPhone et Android sont inversés) : on le détecte tout seul
+let gzSign = 0, armSamples = 0;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let armAngle = null, armT = 0, gyroCorr = 0, lastPitchG = null, lastArmSend = 0;
 function trackArm(e) {
@@ -151,7 +152,11 @@ function trackArm(e) {
   const dt = armT ? Math.min(0.1, (now - armT) / 1000) : 0;
   armT = now;
   // Tangage par rapport au téléphone posé à plat (iOS renvoie les axes inversés)
-  const pitchG = wrap(Math.atan2(g.y, g.z) - (IS_IOS ? Math.PI : 0));
+  armSamples++;
+  // Quand on regarde l'écran (sans tenir le gros bouton), l'écran est tourné vers le haut : ça donne le sens de l'axe z
+  if (!gripping && Math.abs(g.z) > 4) gzSign = gzSign * 0.97 + Math.sign(g.z) * 0.03;
+  const flip = gzSign >= 0 ? 1 : -1;
+  const pitchG = Math.atan2(flip * g.y, flip * g.z);
   const beta = ((e.rotationRate && e.rotationRate.beta) || 0) * Math.PI / 180;
   // Le sens du gyroscope varie selon les téléphones : on l'apprend en le comparant à la gravité
   if (lastPitchG != null && dt > 0) {
@@ -317,7 +322,9 @@ const release = () => {
   grip.classList.remove('down');
   const r = analyseSwing(gripT0, performance.now());
   vibrate(r.power > 0.7 ? [30, 30, 60] : 40);
-  send({ t: 'grip', down: false, power: r.power, spin: r.spin });
+  // Bras encore en arrière au moment du lâcher = la boule part derrière !
+  const backward = armAngle != null && -armAngle > 1.2;
+  send({ t: 'grip', down: false, power: r.power, spin: r.spin, arm: armAngle, backward });
   if (!r.motion) toast('Astuce : balance le bras pendant que tu maintiens !');
   else if (lastSwing) toast(`Force ${Math.round(lastSwing.power * 100)} % · ${lastSwing.peakRot}°/s · ${lastSwing.peakAcc} m/s²`);
 };
@@ -326,7 +333,17 @@ grip.addEventListener('pointercancel', release);
 // Empêche le menu / la loupe sur appui long
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// Petit indicateur pour vérifier que les capteurs marchent
+setInterval(() => {
+  const el = document.getElementById('bw-arm');
+  if (!el) return;
+  if (!armSamples) el.textContent = '⚠️ Aucun mouvement reçu : recharge la page et accepte l\'accès aux mouvements';
+  else el.textContent = `Capteurs ✓ · bras ${Math.round(-(armAngle || 0) * 180 / Math.PI)}°`;
+}, 250);
+
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- Démarrage ----------
 if (!room) show('s-code');

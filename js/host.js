@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { PEER_PREFIX, PLAYER_COLORS, makeRoomCode, randomAvatar } from './shared.js';
-import { buildAvatar, makeLabel } from './avatar.js';
-import { createRenderer, createSnow, makeTree, makeGift, twinkle } from './world.js';
-import { Bowling } from './bowling.js';
-import { unlockAudio, sfx, startMusic, toggleMusic } from './audio.js';
+import { PEER_PREFIX, PLAYER_COLORS, makeRoomCode, randomAvatar } from './shared.js?v=5';
+import { buildAvatar, makeLabel } from './avatar.js?v=5';
+import { createRenderer, createSnow, makeTree, makeGift, twinkle } from './world.js?v=5';
+import { Bowling } from './bowling.js?v=5';
+import { unlockAudio, sfx, startMusic, toggleMusic } from './audio.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#scene');
